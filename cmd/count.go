@@ -48,11 +48,12 @@ For full configuration details, refer to https://github.com/abicky/pd-shift#conf
 			return err
 		}
 
-		client := pagerduty.NewClient(viper.GetString("api-key"))
+		client := pd.NewClient(viper.GetString("api-key"))
 
 		return runCount(
 			cmd.Context(),
 			os.Stdout,
+			os.Stderr,
 			client,
 			tz,
 			// Align time to the first handoff time to include entire shifts
@@ -80,16 +81,26 @@ func init() {
 	countCmd.MarkFlagRequired("until")
 }
 
-func runCount(ctx context.Context, out io.Writer, client pd.Client, tz *time.Location, since, until string, scheduleIDs []string, sg *pd.ShiftGenerator) error {
+func runCount(ctx context.Context, out, errOut io.Writer, client pd.Client, tz *time.Location, since, until string, scheduleIDs []string, sg *pd.ShiftGenerator) error {
 	rsEntries := make(map[string][]pagerduty.RenderedScheduleEntry, len(scheduleIDs))
 	scheduleNames := make([]string, len(scheduleIDs))
 	iters := make([]*pd.ScheduleEntryIter, len(scheduleIDs))
 	for i, id := range scheduleIDs {
-		schedule, err := client.GetScheduleWithContext(ctx, id, pagerduty.GetScheduleOptions{
-			TimeZone: tz.String(),
-			Since:    since,
-			Until:    until,
-		})
+		schedule, err := pd.GetRenderedSchedule(ctx, client, id, tz, since, until)
+		for _, userID := range schedule.MissingUserIDs {
+			fmt.Fprintf(
+				errOut,
+				"Warning: PagerDuty user %q is not found in the schedule's users, so its ID is used as the name\n",
+				userID,
+			)
+		}
+		if entry := schedule.FirstOverlap; entry != nil {
+			fmt.Fprintf(
+				errOut,
+				"Warning: the schedule %q has overlapping on-call entries (e.g. %q at %s), which may not be counted correctly\n",
+				schedule.Name, entry.User.Summary, entry.Start,
+			)
+		}
 		if err != nil {
 			var pdErr pagerduty.APIError
 			if errors.As(err, &pdErr) && pdErr.StatusCode == http.StatusUnauthorized {
@@ -99,9 +110,9 @@ func runCount(ctx context.Context, out io.Writer, client pd.Client, tz *time.Loc
 			}
 		}
 
-		rsEntries[schedule.Name] = schedule.FinalSchedule.RenderedScheduleEntries
+		rsEntries[schedule.Name] = schedule.Entries
 		scheduleNames[i] = schedule.Name
-		iters[i], err = pd.NewScheduleEntryIter(schedule.Name, tz, schedule.FinalSchedule.RenderedScheduleEntries)
+		iters[i], err = pd.NewScheduleEntryIter(schedule.Name, tz, schedule.Entries)
 		if err != nil {
 			return err
 		}
