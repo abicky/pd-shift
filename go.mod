@@ -1,6 +1,6 @@
 module github.com/abicky/pd-shift
 
-go 1.24.4
+go 1.27.5
 
 require (
 	github.com/PagerDuty/go-pagerduty v1.8.0

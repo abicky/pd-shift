@@ -39,7 +39,8 @@ brews:
     test: |
       system "#{bin}/pd-shift --version"
 kos:
-  - repositories:
+  - main: .
+    repositories:
       - abicky/pd-shift
     tags:
       - "{{ .Major }}.{{ .Minor }}"
