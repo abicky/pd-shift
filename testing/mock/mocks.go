@@ -14,6 +14,7 @@ import (
 	reflect "reflect"
 
 	pagerduty "github.com/PagerDuty/go-pagerduty"
+	pd "github.com/abicky/pd-shift/internal/pd"
 	gomock "go.uber.org/mock/gomock"
 )
 
@@ -39,6 +40,21 @@ func NewMockClient(ctrl *gomock.Controller) *MockClient {
 // EXPECT returns an object that allows the caller to indicate expected use.
 func (m *MockClient) EXPECT() *MockClientMockRecorder {
 	return m.recorder
+}
+
+// GetScheduleV3WithContext mocks base method.
+func (m *MockClient) GetScheduleV3WithContext(ctx context.Context, id string, o pd.GetScheduleV3Options) (*pd.ScheduleV3, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetScheduleV3WithContext", ctx, id, o)
+	ret0, _ := ret[0].(*pd.ScheduleV3)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetScheduleV3WithContext indicates an expected call of GetScheduleV3WithContext.
+func (mr *MockClientMockRecorder) GetScheduleV3WithContext(ctx, id, o any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetScheduleV3WithContext", reflect.TypeOf((*MockClient)(nil).GetScheduleV3WithContext), ctx, id, o)
 }
 
 // GetScheduleWithContext mocks base method.
