@@ -1,10 +1,12 @@
 version: 2
 
+release:
+  replace_existing_draft: true
+
 before:
   hooks:
-    - go mod tidy # Download all the packages listed in go.sum
-    - go install github.com/Songmu/gocredits/cmd/gocredits@latest
-    - gocredits -w .
+    - go mod tidy
+    - go tool gocredits -w .
 builds:
   - env:
       - CGO_ENABLED=0
@@ -17,7 +19,7 @@ builds:
     flags:
       - -trimpath
     ldflags:
-      - -s -w -X github.com/abicky/pd-shift/cmd.version={{.Version}} -X github.com/abicky/pd-shift/cmd.revision={{.ShortCommit}}
+      - -s -X github.com/abicky/pd-shift/cmd.version={{.Version}} -X github.com/abicky/pd-shift/cmd.revision={{.ShortCommit}}
 archives:
   - # Exclude the version to download the latest version via https://github.com/abicky/pd-shift/releases/latest/download/$archive_name
     name_template: '{{ .ProjectName }}_{{ .Os }}_{{ .Arch }}'
@@ -30,6 +32,7 @@ brews:
   - repository:
       owner: abicky
       name: homebrew-tools
+      token: "{{ .Env.TAP_GITHUB_TOKEN }}"
     homepage: "https://github.com/abicky/pd-shift"
     description: "A CLI tool for managing PagerDuty on-call shifts"
     directory: Formula

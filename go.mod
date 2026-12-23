@@ -12,6 +12,7 @@ require (
 )
 
 require (
+	github.com/Songmu/gocredits v0.4.0 // indirect
 	github.com/fsnotify/fsnotify v1.10.1 // indirect
 	github.com/go-viper/mapstructure/v2 v2.6.0 // indirect
 	github.com/google/go-querystring v1.2.0 // indirect
@@ -30,4 +31,7 @@ require (
 	golang.org/x/tools v0.53.0 // indirect
 )
 
-tool go.uber.org/mock/mockgen
+tool (
+	github.com/Songmu/gocredits/cmd/gocredits
+	go.uber.org/mock/mockgen
+)
