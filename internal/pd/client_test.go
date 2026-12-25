@@ -11,37 +11,7 @@ import (
 )
 
 func TestClient_GetScheduleV3WithContext(t *testing.T) {
-	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/v3/schedules/PSHIFT1" {
-			w.Header().Set("Content-Type", "application/json")
-			w.WriteHeader(http.StatusNotFound)
-			if _, err := w.Write([]byte(`{"error":{"code":3004,"message":"Schedule Not Found"}}`)); err != nil {
-				t.Errorf("write 404 response body: %v", err)
-			}
-			return
-		}
-		if got, want := r.Header.Get("Authorization"), "Token token=test-token"; got != want {
-			t.Errorf("Authorization = %q; want %q", got, want)
-		}
-		q := r.URL.Query()
-		if got, want := q.Get("time_zone"), "Asia/Tokyo"; got != want {
-			t.Errorf("time_zone = %q; want %q", got, want)
-		}
-		if got, want := q.Get("since"), "2025-07-01T05:00:00+09:00"; got != want {
-			t.Errorf("since = %q; want %q", got, want)
-		}
-		if got, want := q.Get("until"), "2025-07-08T05:00:00+09:00"; got != want {
-			t.Errorf("until = %q; want %q", got, want)
-		}
-		if got, want := q["include[]"], []string{"final_schedule", "users"}; !reflect.DeepEqual(got, want) {
-			t.Errorf("include[] = %q; want %q", got, want)
-		}
-		if q.Has("overflow") {
-			t.Errorf("overflow = %q; want absent", q.Get("overflow"))
-		}
-
-		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{
+	const scheduleResponse = `{
   "schedule": {
     "id": "PSHIFT1",
     "type": "schedule_v3",
@@ -64,23 +34,8 @@ func TestClient_GetScheduleV3WithContext(t *testing.T) {
       {"id": "PUSER01", "type": "user", "name": "John Smith", "email": "john@example.com"}
     ]
   }
-}`))
-	}))
-	defer ts.Close()
-
-	c := newClient("test-token", ts.URL)
-
-	got, err := c.GetScheduleV3WithContext(t.Context(), "PSHIFT1", GetScheduleV3Options{
-		TimeZone: "Asia/Tokyo",
-		Since:    "2025-07-01T05:00:00+09:00",
-		Until:    "2025-07-08T05:00:00+09:00",
-		Includes: []string{"final_schedule", "users"},
-	})
-	if err != nil {
-		t.Fatalf("GetScheduleV3WithContext() = %v; want nil", err)
-	}
-
-	want := &ScheduleV3{
+}`
+	wantSchedule := &ScheduleV3{
 		ID:       "PSHIFT1",
 		Type:     "schedule_v3",
 		Name:     "Weekly Rotation",
@@ -98,16 +53,101 @@ func TestClient_GetScheduleV3WithContext(t *testing.T) {
 			{APIObject: pagerduty.APIObject{ID: "PUSER01", Type: "user"}, Name: "John Smith", Email: "john@example.com"},
 		},
 	}
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("GetScheduleV3WithContext() = %+v; want %+v", got, want)
+
+	tokyoOpts := GetScheduleV3Options{
+		TimeZone: "Asia/Tokyo",
+		Since:    "2025-07-01T05:00:00+09:00",
+		Until:    "2025-07-08T05:00:00+09:00",
+		Includes: []string{"final_schedule", "users"},
+	}
+	utcOpts := tokyoOpts
+	utcOpts.TimeZone = "UTC"
+
+	tests := []struct {
+		name         string
+		id           string
+		opts         GetScheduleV3Options
+		wantTimeZone string
+		wantStatus   int
+	}{
+		{
+			name:         "Asia/Tokyo",
+			id:           "PSHIFT1",
+			opts:         tokyoOpts,
+			wantTimeZone: "Asia/Tokyo",
+			wantStatus:   http.StatusOK,
+		},
+		{
+			name:         "UTC",
+			id:           "PSHIFT1",
+			opts:         utcOpts,
+			wantTimeZone: "Etc/UTC",
+			wantStatus:   http.StatusOK,
+		},
+		{
+			name:       "schedule not found",
+			id:         "PUNKNOWN",
+			wantStatus: http.StatusNotFound,
+		},
 	}
 
-	_, err = c.GetScheduleV3WithContext(t.Context(), "PUNKNOWN", GetScheduleV3Options{})
-	var apiErr pagerduty.APIError
-	if !errors.As(err, &apiErr) {
-		t.Fatalf("GetScheduleV3WithContext() error = %v; want pagerduty.APIError", err)
-	}
-	if apiErr.StatusCode != http.StatusNotFound {
-		t.Errorf("APIError.StatusCode = %d; want %d", apiErr.StatusCode, http.StatusNotFound)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if want := "/v3/schedules/" + tt.id; r.URL.Path != want {
+					t.Errorf("path = %q; want %q", r.URL.Path, want)
+				}
+				if got, want := r.Header.Get("Authorization"), "Token token=test-token"; got != want {
+					t.Errorf("Authorization = %q; want %q", got, want)
+				}
+				q := r.URL.Query()
+				if got := q.Get("time_zone"); got != tt.wantTimeZone {
+					t.Errorf("time_zone = %q; want %q", got, tt.wantTimeZone)
+				}
+				if got := q.Get("since"); got != tt.opts.Since {
+					t.Errorf("since = %q; want %q", got, tt.opts.Since)
+				}
+				if got := q.Get("until"); got != tt.opts.Until {
+					t.Errorf("until = %q; want %q", got, tt.opts.Until)
+				}
+				if got := q["include[]"]; !reflect.DeepEqual(got, tt.opts.Includes) {
+					t.Errorf("include[] = %q; want %q", got, tt.opts.Includes)
+				}
+				if q.Has("overflow") {
+					t.Errorf("overflow = %q; want absent", q.Get("overflow"))
+				}
+
+				body := scheduleResponse
+				if tt.wantStatus == http.StatusNotFound {
+					body = `{"error":{"code":3004,"message":"Schedule Not Found"}}`
+				}
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(tt.wantStatus)
+				if _, err := w.Write([]byte(body)); err != nil {
+					t.Errorf("write response body: %v", err)
+				}
+			}))
+			t.Cleanup(server.Close)
+
+			c := newClient("test-token", server.URL)
+			got, err := c.GetScheduleV3WithContext(t.Context(), tt.id, tt.opts)
+			if tt.wantStatus == http.StatusNotFound {
+				apiErr, ok := errors.AsType[pagerduty.APIError](err)
+				if !ok {
+					t.Fatalf("GetScheduleV3WithContext() error = %v; want pagerduty.APIError", err)
+				}
+				if apiErr.StatusCode != tt.wantStatus {
+					t.Errorf("APIError.StatusCode = %d; want %d", apiErr.StatusCode, tt.wantStatus)
+				}
+				return
+			}
+
+			if err != nil {
+				t.Fatalf("GetScheduleV3WithContext() error = %v; want nil", err)
+			}
+			if !reflect.DeepEqual(got, wantSchedule) {
+				t.Errorf("GetScheduleV3WithContext() = %+v; want %+v", got, wantSchedule)
+			}
+		})
 	}
 }
