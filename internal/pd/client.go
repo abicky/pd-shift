@@ -81,6 +81,10 @@ func newClient(authToken, apiEndpoint string) *client {
 // GetScheduleV3WithContext fetches a shift-based schedule.
 func (c *client) GetScheduleV3WithContext(ctx context.Context, id string, o GetScheduleV3Options) (*ScheduleV3, error) {
 	q := url.Values{}
+	// The v3 API accepts Etc/UTC for the UTC time zone.
+	if o.TimeZone == "UTC" {
+		o.TimeZone = "Etc/UTC"
+	}
 	if o.TimeZone != "" {
 		q.Set("time_zone", o.TimeZone)
 	}
