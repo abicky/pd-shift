@@ -36,7 +36,7 @@ func TestGetRenderedSchedule_LayerBased(t *testing.T) {
 				Name:          "Weekly Rotation",
 				FinalSchedule: pagerduty.ScheduleLayer{RenderedScheduleEntries: slices.Clone(entries)},
 			},
-			want: pd.RenderedSchedule{Name: "Weekly Rotation", Entries: entries},
+			want: pd.RenderedSchedule{Name: "Weekly Rotation", Entries: entries, UserColors: map[string]string{}},
 		},
 		{
 			name: "non-API error",
@@ -163,6 +163,7 @@ func TestGetRenderedSchedule_ShiftBased(t *testing.T) {
 					overlap,
 					{Start: "2025-07-01T13:00:00+09:00", End: "2025-07-01T14:00:00+09:00", User: missingUser},
 				},
+				UserColors:     map[string]string{},
 				MissingUserIDs: []string{"PDELETED"},
 				FirstOverlap:   &overlap,
 			},
@@ -204,7 +205,11 @@ func TestGetRenderedSchedule_ShiftBased(t *testing.T) {
 					},
 				},
 			},
-			want:        pd.RenderedSchedule{Name: "Shift Rotation", MissingUserIDs: []string{"PDELETED"}},
+			want: pd.RenderedSchedule{
+				Name:           "Shift Rotation",
+				UserColors:     map[string]string{},
+				MissingUserIDs: []string{"PDELETED"},
+			},
 			wantErrText: `cannot parse "invalid end"`,
 		},
 	}

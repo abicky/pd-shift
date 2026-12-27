@@ -2,22 +2,21 @@ package cmd
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
-	"maps"
-	"net/http"
-	"os"
 	"slices"
 	"time"
 
-	"github.com/PagerDuty/go-pagerduty"
 	"github.com/abicky/pd-shift/internal/pd"
+	"github.com/abicky/pd-shift/internal/report"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 )
 
-const dateTimeLayout = "Mon, 2006-01-02 15:04-0700"
+const (
+	formatText = "text"
+	formatHTML = "html"
+)
 
 var countCmd = &cobra.Command{
 	Use:   "count",
@@ -31,6 +30,10 @@ For full configuration details, refer to https://github.com/abicky/pd-shift#conf
 		cmd.SilenceUsage = true
 
 		v := vipers[cmd]
+		format := v.GetString("format")
+		if format != formatText && format != formatHTML {
+			return fmt.Errorf("unknown count output format %q; choose text or html", format)
+		}
 
 		tz, err := time.LoadLocation(v.GetString("time-zone"))
 		if err != nil {
@@ -52,8 +55,8 @@ For full configuration details, refer to https://github.com/abicky/pd-shift#conf
 
 		return runCount(
 			cmd.Context(),
-			os.Stdout,
-			os.Stderr,
+			cmd.OutOrStdout(),
+			cmd.ErrOrStderr(),
 			client,
 			tz,
 			// Align time to the first handoff time to include entire shifts
@@ -61,6 +64,7 @@ For full configuration details, refer to https://github.com/abicky/pd-shift#conf
 			until+" "+handoffTimes[0],
 			v.GetStringSlice("schedule-ids"),
 			sg,
+			countOutput{format: format, handoffTimes: handoffTimes},
 		)
 	},
 }
@@ -79,86 +83,26 @@ func init() {
 	countCmd.MarkFlagRequired("since")
 	countCmd.Flags().String("until", "", "End of the date range for counting on-call shifts")
 	countCmd.MarkFlagRequired("until")
+	countCmd.Flags().String("format", formatText, "Output format (text or html)")
 }
 
-func runCount(ctx context.Context, out, errOut io.Writer, client pd.Client, tz *time.Location, since, until string, scheduleIDs []string, sg *pd.ShiftGenerator) error {
-	rsEntries := make(map[string][]pagerduty.RenderedScheduleEntry, len(scheduleIDs))
-	scheduleNames := make([]string, len(scheduleIDs))
-	iters := make([]*pd.ScheduleEntryIter, len(scheduleIDs))
-	for i, id := range scheduleIDs {
-		schedule, err := pd.GetRenderedSchedule(ctx, client, id, tz, since, until)
-		for _, userID := range schedule.MissingUserIDs {
-			fmt.Fprintf(
-				errOut,
-				"Warning: PagerDuty user %q is not found in the schedule's users, so its ID is used as the name\n",
-				userID,
-			)
-		}
-		if entry := schedule.FirstOverlap; entry != nil {
-			fmt.Fprintf(
-				errOut,
-				"Warning: the schedule %q has overlapping on-call entries (e.g. %q at %s), which may not be counted correctly\n",
-				schedule.Name, entry.User.Summary, entry.Start,
-			)
-		}
-		if err != nil {
-			var pdErr pagerduty.APIError
-			if errors.As(err, &pdErr) && pdErr.StatusCode == http.StatusUnauthorized {
-				return errors.New("failed to get PagerDuty schedule: unauthorized")
-			} else {
-				return fmt.Errorf("failed to get PagerDuty schedule: %w", err)
-			}
-		}
+type countOutput struct {
+	format       string
+	handoffTimes []string
+}
 
-		rsEntries[schedule.Name] = schedule.Entries
-		scheduleNames[i] = schedule.Name
-		iters[i], err = pd.NewScheduleEntryIter(schedule.Name, tz, schedule.Entries)
-		if err != nil {
-			return err
-		}
+func runCount(ctx context.Context, out, errOut io.Writer, client pd.Client, tz *time.Location, since, until string, scheduleIDs []string, sg *pd.ShiftGenerator, output countOutput) error {
+	r, err := report.Collect(ctx, errOut, client, tz, since, until, scheduleIDs, sg)
+	if err != nil {
+		return err
 	}
 
-	shifts := make([]*pd.Shift, 0)
-	shiftCounts := make(map[string]float64)
-	for shift := range sg.Shifts() {
-		for _, iter := range iters {
-			shift.AddDetails(iter)
-		}
-		shifts = append(shifts, shift)
-		for _, details := range shift.Details {
-			for _, detail := range details {
-				shiftCounts[detail.User] += detail.Proportion
-			}
-		}
+	if output.format != formatHTML {
+		return r.WriteText(out)
 	}
 
-	fmt.Fprintf(out, "# Summary\n\n")
-	total := 0.0
-	users := slices.Collect(maps.Keys(shiftCounts))
-	slices.Sort(users)
-	for _, user := range users {
-		total += shiftCounts[user]
-		fmt.Fprintf(out, "- %s: %0.2f\n", user, shiftCounts[user])
+	if err := r.LoadUserColors(ctx, client, errOut); err != nil {
+		return err
 	}
-	fmt.Fprintf(out, "- Total: %0.2f\n", total)
-	fmt.Fprintf(out, "- Expected total: %v\n\n", len(shifts)*len(iters))
-	fmt.Fprintf(out, "# Details\n\n")
-	for _, shift := range shifts {
-		fmt.Fprintf(out, "- %s - %s\n", shift.Start.Format(dateTimeLayout), shift.End.Format(dateTimeLayout))
-		for _, name := range scheduleNames {
-			fmt.Fprintf(out, "    - %s\n", name)
-			for _, detail := range shift.Details[name] {
-				fmt.Fprintf(out, "        - %s: %0.2f (%s - %s)\n", detail.User, detail.Proportion, detail.Start.Format("15:04"), detail.End.Format("15:04"))
-			}
-		}
-	}
-	fmt.Fprintln(out, "\n# PagerDuty schedules")
-	for _, name := range scheduleNames {
-		fmt.Fprintf(out, "\n## %s\n\n", name)
-		for _, entry := range rsEntries[name] {
-			fmt.Fprintf(out, "- %s - %s: %s\n", entry.Start, entry.End, entry.User.Summary)
-		}
-	}
-
-	return nil
+	return r.WriteHTML(out, tz, output.handoffTimes)
 }
