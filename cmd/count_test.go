@@ -193,7 +193,7 @@ func Test_runCount(t *testing.T) {
 			}
 
 			var b bytes.Buffer
-			if err = runCount(t.Context(), &b, io.Discard, client, scheduleTZ, scheduleSince, scheduleUntil, []string{tt.scheduleID}, sg); err != nil {
+			if err = runCount(t.Context(), &b, io.Discard, client, scheduleTZ, scheduleSince, scheduleUntil, []string{tt.scheduleID}, sg, countOutput{}); err != nil {
 				t.Fatalf("runCount() = %v; want nil", err)
 			}
 			if b.String() != wantOutput {
@@ -220,7 +220,7 @@ func Test_runCount_doesNotFallbackForUnrelatedBadRequest(t *testing.T) {
 	}
 
 	var b bytes.Buffer
-	err = runCount(t.Context(), &b, io.Discard, client, time.UTC, "2025-07-01 05:00", "2025-07-08 05:00", []string{"PXXXXXX"}, sg)
+	err = runCount(t.Context(), &b, io.Discard, client, time.UTC, "2025-07-01 05:00", "2025-07-08 05:00", []string{"PXXXXXX"}, sg, countOutput{})
 	if err == nil || !strings.Contains(err.Error(), "Invalid Input Provided") {
 		t.Errorf("runCount() = %v, want an error containing %q", err, "Invalid Input Provided")
 	}
@@ -259,7 +259,7 @@ func Test_runCount_shiftBasedScheduleWarningsAndErrors(t *testing.T) {
 		})
 		client.EXPECT().GetScheduleV3WithContext(t.Context(), id, opts).Return(schedule, nil)
 
-		return runCount(t.Context(), out, errOut, client, time.UTC, since+" 05:00", until+" 05:00", []string{id}, sg)
+		return runCount(t.Context(), out, errOut, client, time.UTC, since+" 05:00", until+" 05:00", []string{id}, sg, countOutput{})
 	}
 
 	t.Run("missing final_schedule", func(t *testing.T) {

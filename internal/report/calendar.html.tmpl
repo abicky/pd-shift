@@ -1,0 +1,745 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{with .Period}}{{.}} on-call calendar{{else}}On-call calendar{{end}}</title>
+<style>
+body {
+  margin: 0;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  color: #152536;
+  background: #f3f7fa;
+  font-family: system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+main {
+  max-width: 1390px;
+  margin-inline: auto;
+}
+
+.report-header {
+  padding: 28px 32px 0;
+}
+
+.report-title {
+  margin: 0 0 18px;
+}
+
+.report-title h1 {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+.report-title p {
+  margin: 5px 0 0;
+  color: #526478;
+  font-size: 15px;
+}
+
+.summary {
+  display: grid;
+  grid-template-columns: minmax(0, 600px) 1fr;
+  column-gap: 24px;
+}
+
+.users {
+  max-width: 600px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 15px;
+}
+
+.users label {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 190px) minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  min-height: 32px;
+  cursor: pointer;
+}
+
+.users input {
+  margin: 0;
+  accent-color: #24384b;
+}
+
+.users .everyone {
+  margin-bottom: 4px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid #cbd5e1;
+}
+
+.user-name {
+  overflow-wrap: anywhere;
+}
+
+.total {
+  min-width: 58px;
+  font-size: 16px;
+  font-weight: 600;
+  text-align: right;
+}
+
+.coverage {
+  color: #526478;
+}
+
+.coverage.mismatch {
+  color: #9a3000;
+  font-weight: 650;
+}
+
+.bar {
+  display: block;
+  height: 12px;
+  border-radius: 2px;
+}
+
+.user-code {
+  display: none;
+  font-weight: 700;
+}
+
+.summary-copy {
+  color: #526478;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.copy {
+  padding: 6px 12px;
+  color: #152536;
+  background: white;
+  border: 1px solid #b5c2cf;
+  border-radius: 5px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.copy:hover {
+  background: #eaf0f5;
+}
+
+#copy-status {
+  display: block;
+  margin-top: 4px;
+}
+
+#copy-fallback {
+  grid-column: 1 / -1;
+  margin-top: 14px;
+  font-size: 14px;
+}
+
+#copy-fallback p {
+  margin: 0;
+}
+
+#summary-text {
+  margin: 6px 0 0;
+  padding: 12px 16px;
+  border-radius: 4px;
+  background: white;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+
+.calendar {
+  overflow-x: auto;
+}
+
+.month {
+  box-sizing: border-box;
+  padding: 24px 32px;
+}
+
+.month h2 {
+  margin: 0 0 10px;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 24px;
+}
+
+.calendar-notes {
+  padding: 0 32px 28px;
+  color: #526478;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.calendar-notes p {
+  margin: 0;
+}
+
+.label-notes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 20px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.no-months {
+  margin: 0;
+  padding: 48px 32px;
+  color: #24384b;
+  font-size: 20px;
+  line-height: 24px;
+}
+
+.weekdays,
+.week {
+  display: grid;
+  grid-template-columns: 160px repeat(7, minmax(0, 1fr));
+  column-gap: 6px;
+}
+
+.weekdays {
+  margin-bottom: 5px;
+  color: #526478;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.weekdays span {
+  padding-left: 8px;
+}
+
+.weekdays span:first-child {
+  grid-column: 2;
+}
+
+.week {
+  grid-template-rows: 28px;
+  margin-bottom: 15px;
+}
+
+.schedule-block {
+  display: contents;
+}
+
+.schedule-block .day {
+  display: none;
+}
+
+.day {
+  --overhang-below-last-row: 5px;
+  grid-area: 1 / var(--column) / span var(--row-count);
+  margin-bottom: calc(-1 * var(--overhang-below-last-row));
+  padding-left: 8px;
+  border-radius: 4px;
+  color: #526478;
+}
+
+.day.has-shifts {
+  color: #152536;
+  background: white;
+}
+
+.day.non-working {
+  background: #e4ebf2;
+}
+
+.day.non-working .day-number,
+.non-working-legend {
+  color: #b42318;
+  font-weight: 700;
+}
+
+.day span {
+  display: block;
+  line-height: 28px;
+}
+
+.day .day-weekday {
+  display: none;
+}
+
+.day .day-status {
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.schedule {
+  grid-area: var(--row) / 1;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 28px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.window {
+  grid-area: var(--row) / 1;
+  color: #526478;
+  font-size: 14px;
+  line-height: 23px;
+  white-space: nowrap;
+}
+
+.cell {
+  grid-area: var(--row) / var(--column);
+  min-width: 0;
+  margin: 0 5px 3px;
+}
+
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin-bottom: 2px;
+  padding: 0 3px;
+  border-radius: 3px;
+  color: #526478;
+  font-size: 13px;
+  line-height: 23px;
+  white-space: nowrap;
+}
+
+.line.assigned {
+  padding: 0 6px;
+  color: white;
+}
+
+.line.unassigned {
+  padding: 0 4px;
+  border: 2px solid #c2410c;
+  color: #9a3000;
+  background: #fff4e8;
+  font-weight: 700;
+  line-height: 19px;
+}
+
+.line .user-code {
+  margin-right: 6px;
+}
+
+.line-status {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.line-name {
+  flex: 1;
+  min-width: 0;
+  margin-right: 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.line-window {
+  flex-basis: 100%;
+  padding-bottom: 4px;
+  font-size: 11px;
+  line-height: 12px;
+}
+
+@media (max-width: 1000px) {
+  .report-header {
+    padding: 18px 12px 0;
+  }
+
+  .report-title h1 {
+    font-size: 24px;
+  }
+
+  .month {
+    padding: 18px 12px;
+  }
+
+  .calendar-notes {
+    padding: 0 12px 18px;
+  }
+
+  .weekdays,
+  .week {
+    grid-template-columns: 84px repeat(7, minmax(0, 1fr));
+    column-gap: 3px;
+  }
+
+  .weekdays span,
+  .day {
+    padding-left: 5px;
+  }
+
+  .schedule {
+    display: -webkit-box;
+    max-height: 28px;
+    font-size: 12px;
+    line-height: 14px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .window {
+    font-size: 11px;
+  }
+
+  .cell {
+    margin-inline: 2px;
+  }
+
+  .line {
+    padding: 0 2px;
+    font-size: 12px;
+  }
+
+  .line.assigned {
+    padding: 0 4px;
+  }
+
+  .line.unassigned {
+    padding: 0 2px;
+  }
+}
+
+@media (max-width: 800px) {
+  .report-header {
+    position: relative;
+  }
+
+  .report-title {
+    padding-right: 140px;
+  }
+
+  .summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .summary-copy {
+    position: absolute;
+    top: 18px;
+    right: 12px;
+    text-align: right;
+  }
+
+  .user-code {
+    display: inline;
+  }
+
+  .line-name {
+    display: none;
+  }
+
+  .line {
+    font-size: 11px;
+  }
+
+  .line.assigned {
+    font-size: 12px;
+  }
+
+  .line.unassigned {
+    padding: 0 1px;
+    font-size: 10px;
+    letter-spacing: -0.02em;
+  }
+
+  .line .user-code {
+    margin-right: 0;
+  }
+
+  .line-window {
+    margin-inline: -2px;
+    font-size: 9px;
+    letter-spacing: -0.03em;
+    white-space: normal;
+  }
+
+  .line.unassigned .line-window {
+    margin-inline: 0;
+  }
+}
+
+@media (max-width: 600px) {
+  .users label {
+    grid-template-columns: 18px minmax(0, 1fr) auto;
+    gap: 3px 10px;
+    min-height: 44px;
+  }
+
+  .users .coverage,
+  .bar-track {
+    grid-area: 2 / 2 / auto / -1;
+    font-size: 13px;
+  }
+
+  .bar {
+    height: 8px;
+  }
+
+  .weekdays {
+    display: none;
+  }
+
+  .week {
+    display: block;
+    margin-bottom: 26px;
+  }
+
+  .week > .day {
+    display: none;
+  }
+
+  .schedule-block {
+    display: grid;
+    grid-template-columns: 62px repeat(var(--window-count), minmax(0, 1fr));
+    margin-bottom: 14px;
+  }
+
+  .schedule {
+    display: block;
+    grid-area: 1 / 2 / auto / -1;
+    max-height: none;
+    padding: 0 4px;
+    font-size: 13px;
+    line-height: 18px;
+    white-space: nowrap;
+  }
+
+  .window {
+    grid-area: 2 / calc(var(--window) + 1);
+    padding: 0 4px 3px;
+    line-height: 15px;
+    white-space: normal;
+  }
+
+  .schedule-block .day {
+    grid-area: calc(var(--column) + 1) / 1 / auto / -1;
+    display: flex;
+    gap: 5px;
+    min-height: 30px;
+    margin-bottom: 3px;
+    padding-left: 6px;
+  }
+
+  .schedule-block .outside-month {
+    display: none;
+  }
+
+  .day span,
+  .day .day-status {
+    font-size: 13px;
+    line-height: 30px;
+  }
+
+  .day .day-number {
+    min-width: 19px;
+    font-size: 16px;
+    text-align: right;
+  }
+
+  .day .day-weekday {
+    display: block;
+    min-width: 29px;
+  }
+
+  .day .day-status {
+    margin-left: 2px;
+  }
+
+  .cell {
+    grid-area: calc(var(--column) + 1) / calc(var(--window) + 1);
+    container-type: inline-size;
+    margin: 3px 2px 4px;
+  }
+
+  .line {
+    font-size: 12px;
+  }
+
+  @container (min-width: 85px) {
+    .line-name {
+      display: block;
+    }
+
+    .line .user-code {
+      display: none;
+    }
+
+    .line.unassigned {
+      font-size: 12px;
+      letter-spacing: 0;
+    }
+
+    .line-window {
+      margin-inline: 0;
+      font-size: 11px;
+      letter-spacing: 0;
+    }
+  }
+}
+
+{{- range .Users}}
+main:has(#user-{{.Code}}:checked) .line:not([data-user="{{.Code}}"]) {
+  opacity: 0.15;
+}
+{{- end}}
+
+.bar,
+.day,
+.line {
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+</style>
+</head>
+<body><main>
+<div class="report-header">
+<header class="report-title">
+  <h1>{{or .Period "On-call calendar"}}</h1>
+  <p>On-call shifts, {{.TimeZone}} time</p>
+</header>
+<section class="summary" aria-label="Summary">
+  <ul class="users" role="radiogroup" aria-label="Show shifts for">
+    <li role="presentation" class="everyone"><label><input type="radio" name="user" checked> <span class="user-name">Everyone</span> <span class="coverage{{if .Coverage.Mismatch}} mismatch{{end}}">{{.Coverage.Text}}</span> <span class="total">{{printf "%.2f" .Coverage.Total}}</span></label></li>
+    {{- range .Users}}
+    <li role="presentation"><label><input type="radio" name="user" id="user-{{.Code}}"> <span class="user-name"><strong class="user-code">{{.Code}}</strong> {{.Name}}</span> <span class="bar-track"><span class="bar" style="width: {{.BarWidthPercent}}%; background: {{.Color}}"></span></span> <span class="total">{{printf "%.2f" .Total}}</span></label></li>
+    {{- end}}
+  </ul>
+  <div class="summary-copy">
+    <button type="button" class="copy" id="copy-summary" hidden>Copy summary</button>
+    <span id="copy-status" role="status"></span>
+  </div>
+  <div id="copy-fallback" hidden>
+    <p>Select and copy this text:</p>
+    <pre id="summary-text">{{.Summary}}</pre>
+  </div>
+</section>
+</div>
+<div class="calendar">
+{{- range .Months}}
+<section class="month" aria-label="{{.Name}}">
+  {{- if gt (len $.Months) 1}}
+  <h2>{{.Name}}</h2>
+  {{- end}}
+  <div class="weekdays"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span></div>
+  {{- range .Weeks}}
+  {{- template "week" .}}
+  {{- end}}
+</section>
+{{- else}}
+<p class="no-months">No shifts in the selected date range</p>
+{{- end}}
+</div>
+{{- if .Months}}
+<section class="calendar-notes" aria-label="Notes">
+  <p>Shifts appear on the day they start and count as 1 unless a share is shown. +1 marks a time on the next day.
+      {{- if .HasNonWorkingDays}} <span class="non-working-legend">Red dates</span> are non-working days.{{end}}</p>
+  {{- if .LabelNotes}}
+  <ul class="label-notes">
+    {{- range .LabelNotes}}
+    <li><strong>{{.Label}}</strong>: {{.Description}}</li>
+    {{- end}}
+  </ul>
+  {{- end}}
+</section>
+{{- end}}
+</main>
+<script>
+const copyButton = document.getElementById("copy-summary");
+const copyStatus = document.getElementById("copy-status");
+const copyFallback = document.getElementById("copy-fallback");
+const summaryText = {{.Clipboard}};
+copyButton.hidden = false;
+
+function copyWithSelection(text) {
+  const field = document.createElement("textarea");
+  field.value = text;
+  field.readOnly = true;
+  field.style.cssText = "position: fixed; inset: 0 auto auto 0; opacity: 0;";
+  document.body.append(field);
+  try {
+    field.select();
+    return document.execCommand("copy");
+  } finally {
+    field.remove();
+    copyButton.focus();
+  }
+}
+
+let copiedTimer;
+function showCopied() {
+  clearTimeout(copiedTimer);
+  copyStatus.textContent = "Copied";
+  copiedTimer = setTimeout(() => {
+    copyStatus.textContent = "";
+  }, 3000);
+}
+
+copyButton.addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(summaryText);
+    showCopied();
+    return;
+  } catch {
+    // Some local or embedded viewers only support copying a text selection.
+  }
+  try {
+    if (copyWithSelection(summaryText)) {
+      showCopied();
+      return;
+    }
+  } catch {
+  }
+  copyFallback.hidden = false;
+  clearTimeout(copiedTimer);
+  copyStatus.textContent = "Copy unavailable";
+});
+</script>
+</body>
+</html>
+
+{{- define "week"}}
+  <div class="week" style="--row-count: {{.RowCount}}; --window-count: {{.WindowCount}}">
+    {{- range .Days}}{{template "day" .}}{{end}}
+    {{- $days := .Days}}
+    {{- range .Schedules}}
+    <div class="schedule-block">
+      {{- /* Phones show each schedule separately, so each one needs its own days. */ -}}
+      {{- range $days}}{{template "day" .}}{{end}}
+      <div class="schedule" style="--row: {{.Row}}" title="{{.Name}}">{{.Name}}</div>
+      {{- range .Windows}}
+      {{- $window := .Number}}
+      <div class="window" style="--row: {{.Row}}; --window: {{.Number}}">{{.Label}}</div>
+        {{- range .Cells}}
+        <div class="cell" style="--row: {{.Row}}; --column: {{.Column}}; --window: {{$window}}">
+          {{- range .Lines}}{{template "line" .}}{{end -}}
+        </div>
+        {{- end}}
+      {{- end}}
+    </div>
+    {{- end}}
+  </div>
+{{- end}}
+
+{{- define "day"}}
+    <div class="day{{if .HasShifts}} has-shifts{{end}}{{if .NonWorkingInRange}} non-working{{end}}{{if not .InMonth}} outside-month{{end}}" style="--column: {{.Column}}">
+      {{- if .InMonth}}<span class="day-number">{{.Number}}</span><span class="day-weekday">{{.Weekday}}</span>{{end}}
+      {{- if .Status}}<span class="day-status">{{.Status}}</span>{{end -}}
+    </div>
+{{- end}}
+
+{{- define "line"}}
+{{- with .Assignment -}}
+<div class="line assigned" data-user="{{.User.Code}}" style="background: {{.User.Color}}" title="{{.Title}}"><span class="user-code">{{.User.Code}}</span><span class="line-name">{{.User.Name}}</span>
+{{- if .PartialShare}}<span class="line-share">{{.PartialShare}}</span>{{end -}}
+{{- else -}}
+<div class="line{{if .IsUnassigned}} unassigned{{end}}"><span class="line-status">{{.Status}}</span>
+{{- end -}}
+{{- if .Window}}<span class="line-window">{{.Window}}</span>{{end -}}
+</div>
+{{- end}}

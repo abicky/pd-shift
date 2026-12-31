@@ -16,6 +16,7 @@ const defaultAPIEndpoint = "https://api.pagerduty.com"
 type Client interface {
 	GetScheduleWithContext(ctx context.Context, id string, o pagerduty.GetScheduleOptions) (*pagerduty.Schedule, error)
 	GetScheduleV3WithContext(ctx context.Context, id string, o GetScheduleV3Options) (*ScheduleV3, error)
+	GetUserWithContext(ctx context.Context, id string, o pagerduty.GetUserOptions) (*pagerduty.User, error)
 }
 
 // GetScheduleV3Options is the set of query parameters of the v3 Schedules API.

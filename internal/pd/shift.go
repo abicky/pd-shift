@@ -14,6 +14,7 @@ type Shift struct {
 
 type ShiftDetail struct {
 	User       string
+	UserID     string
 	Start      time.Time
 	End        time.Time
 	Proportion float64
@@ -79,6 +80,7 @@ func (s *Shift) addDetail(name string, e *ScheduleEntry) {
 
 	s.Details[name] = append(s.Details[name], ShiftDetail{
 		User:       e.User,
+		UserID:     e.UserID,
 		Start:      start,
 		End:        end,
 		Proportion: float64(end.Sub(start)) / float64(s.duration),

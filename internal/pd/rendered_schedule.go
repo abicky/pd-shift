@@ -17,10 +17,11 @@ const sinceUntilLayout = "2006-01-02 15:04"
 // when the schedule is a shift-based schedule, which requires the v3 Schedules API.
 const errCodeShiftBasedSchedule = 3005
 
-// RenderedSchedule holds schedule entries, missing user IDs, and the first overlap.
+// RenderedSchedule holds schedule entries, known user colors, and coverage diagnostics.
 type RenderedSchedule struct {
 	Name           string
 	Entries        []pagerduty.RenderedScheduleEntry
+	UserColors     map[string]string // Colors included in the schedule response, keyed by user ID.
 	MissingUserIDs []string
 	FirstOverlap   *pagerduty.RenderedScheduleEntry
 }
@@ -34,7 +35,11 @@ func GetRenderedSchedule(ctx context.Context, client Client, id string, tz *time
 		Until:    until,
 	})
 	if err == nil {
-		return RenderedSchedule{Name: schedule.Name, Entries: schedule.FinalSchedule.RenderedScheduleEntries}, nil
+		return RenderedSchedule{
+			Name:       schedule.Name,
+			Entries:    schedule.FinalSchedule.RenderedScheduleEntries,
+			UserColors: make(map[string]string),
+		}, nil
 	}
 
 	var pdErr pagerduty.APIError
@@ -81,11 +86,15 @@ func renderShiftBasedSchedule(schedule *ScheduleV3, tz *time.Location) (Rendered
 		user  pagerduty.APIObject
 	}
 
+	result := RenderedSchedule{Name: schedule.Name, UserColors: make(map[string]string)}
 	userNames := make(map[string]string, len(schedule.Users))
 	for _, u := range schedule.Users {
 		userNames[u.ID] = u.Name
+		if u.ID != "" && u.Color != "" {
+			result.UserColors[u.ID] = u.Color
+		}
 	}
-	result := RenderedSchedule{Name: schedule.Name}
+
 	missingUserIDs := make(map[string]bool)
 	assignments := make([]resolvedAssignment, 0, len(schedule.FinalSchedule.ComputedShiftAssignments))
 	for _, a := range schedule.FinalSchedule.ComputedShiftAssignments {

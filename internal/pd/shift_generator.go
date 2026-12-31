@@ -124,6 +124,13 @@ func NewShiftGenerator(tz *time.Location, since, until string, handoffTimes, inc
 	if err != nil {
 		return nil, err
 	}
+	end, err := time.ParseInLocation(time.DateTime, until+" "+handoffTimes[0]+":00", tz)
+	if err != nil {
+		return nil, err
+	}
+	if _, change := current.ZoneBounds(); !change.IsZero() && !change.After(end) {
+		return nil, fmt.Errorf("the clocks in %s change on %s, but daylight saving time is not supported", tz, change.Format(time.DateOnly))
+	}
 
 	return &ShiftGenerator{
 		since:             sinceTime,
@@ -136,22 +143,27 @@ func NewShiftGenerator(tz *time.Location, since, until string, handoffTimes, inc
 	}, nil
 }
 
-func (s *ShiftGenerator) Shifts() iter.Seq[*Shift] {
-	return func(yield func(v *Shift) bool) {
+// Shifts advances the generator through every shift and reports whether each one
+// matches the include conditions.
+func (s *ShiftGenerator) Shifts() iter.Seq2[*Shift, bool] {
+	return func(yield func(*Shift, bool) bool) {
 		for s.current.Before(s.until) {
 			shift := NewShift(s.current, s.current.Add(s.shiftDurations[s.index]))
 			s.current = shift.End
 			s.index = (s.index + 1) % len(s.shiftDurations)
-			if len(s.includeConditions) > 0 && !slices.ContainsFunc(s.includeConditions, func(c includeCondition) bool {
+			included := len(s.includeConditions) == 0 || slices.ContainsFunc(s.includeConditions, func(c includeCondition) bool {
 				return c.match(shift)
-			}) {
-				continue
-			}
-			if !yield(shift) {
+			})
+			if !yield(shift, included) {
 				return
 			}
 		}
 	}
+}
+
+// IsNonWorkingDay reports whether t falls on one of the configured non-working days.
+func (s *ShiftGenerator) IsNonWorkingDay(t time.Time) bool {
+	return s.nonWorkingDaySet.cover(t)
 }
 
 func (c *timeRange) match(shift *Shift) bool {
