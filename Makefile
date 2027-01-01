@@ -1,6 +1,6 @@
 NAME := pd-shift
 SRCS := $(shell find . -type f -name '*.go' -not -name '*_test.go')
-BUILD_FLAGS := -trimpath -ldflags "-s -w -X github.com/abicky/pd-shift/cmd.revision=$(shell git rev-parse --short HEAD)"
+BUILD_FLAGS = -trimpath -ldflags "-s -X github.com/abicky/pd-shift/cmd.revision=$(shell git rev-parse --short HEAD)"
 
 all: bin/$(NAME)
 
