@@ -9,9 +9,10 @@ import (
 	"time"
 
 	"github.com/PagerDuty/go-pagerduty"
+	"go.uber.org/mock/gomock"
+
 	"github.com/abicky/pd-shift/internal/pd"
 	"github.com/abicky/pd-shift/testing/mock"
-	"go.uber.org/mock/gomock"
 )
 
 func Test_runCount(t *testing.T) {
@@ -163,8 +164,8 @@ func Test_runCount(t *testing.T) {
 					},
 				},
 				Users: []pagerduty.User{
-					{APIObject: pagerduty.APIObject{ID: "PUSER01"}, Name: "John Smith"},
-					{APIObject: pagerduty.APIObject{ID: "PUSER02"}, Name: "Takeshi Arabiki"},
+					{ID: "PUSER01", Name: "John Smith"},
+					{ID: "PUSER02", Name: "Takeshi Arabiki"},
 				},
 			},
 		},
@@ -279,7 +280,7 @@ func Test_runCount_shiftBasedScheduleWarningsAndErrors(t *testing.T) {
 				},
 			},
 			Users: []pagerduty.User{
-				{APIObject: pagerduty.APIObject{ID: "PUSER01"}, Name: "John Smith"},
+				{ID: "PUSER01", Name: "John Smith"},
 			},
 		}
 

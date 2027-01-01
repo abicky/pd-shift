@@ -7,10 +7,11 @@ import (
 	"slices"
 	"time"
 
-	"github.com/abicky/pd-shift/internal/pd"
-	"github.com/abicky/pd-shift/internal/report"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
+
+	"github.com/abicky/pd-shift/internal/pd"
+	"github.com/abicky/pd-shift/internal/report"
 )
 
 const (
@@ -74,15 +75,15 @@ func init() {
 
 	countCmd.Flags().String("time-zone", "UTC", "Time zone used for handoff-times, since, and until")
 	countCmd.Flags().StringSlice("schedule-ids", []string{}, "List of scheduled IDs to include in the count")
-	countCmd.MarkFlagRequired("schedule-ids")
+	cobra.CheckErr(countCmd.MarkFlagRequired("schedule-ids"))
 	countCmd.Flags().StringSlice("handoff-times", []string{}, "List of handoff times")
-	countCmd.MarkFlagRequired("handoff-times")
+	cobra.CheckErr(countCmd.MarkFlagRequired("handoff-times"))
 	countCmd.Flags().StringSlice("include", []string{}, "List of shifts to count")
 	countCmd.Flags().StringSlice("non-working-days", []string{}, "List of non-working days used by include")
 	countCmd.Flags().String("since", "", "Start of the date range for counting on-call shifts")
-	countCmd.MarkFlagRequired("since")
+	cobra.CheckErr(countCmd.MarkFlagRequired("since"))
 	countCmd.Flags().String("until", "", "End of the date range for counting on-call shifts")
-	countCmd.MarkFlagRequired("until")
+	cobra.CheckErr(countCmd.MarkFlagRequired("until"))
 	countCmd.Flags().String("format", formatText, "Output format (text or html)")
 }
 

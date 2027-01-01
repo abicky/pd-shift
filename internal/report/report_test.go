@@ -6,9 +6,10 @@ import (
 	"time"
 
 	"github.com/PagerDuty/go-pagerduty"
+	"go.uber.org/mock/gomock"
+
 	"github.com/abicky/pd-shift/internal/pd"
 	"github.com/abicky/pd-shift/testing/mock"
-	"go.uber.org/mock/gomock"
 )
 
 func Test_Collect_duplicateUserNames(t *testing.T) {

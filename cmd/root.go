@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -81,54 +82,67 @@ func init() {
 
 	rootCmd.PersistentFlags().String("config", "", "Path to config file")
 	rootCmd.PersistentFlags().String("api-key", "", "PagerDuty API key")
-	rootCmd.MarkPersistentFlagRequired("api-key")
+	cobra.CheckErr(rootCmd.MarkPersistentFlagRequired("api-key"))
 }
 
 func initConfig() {
+	v := viper.GetViper()
+
 	// Allow using "PD_SHIFT_SOME_FLAG" environment variable for "some-flag" flag
 	// and "PD_SHIFT_SOME_NESTED_FLAG" environment variable for "some.nested-flag" flag
-	viper.SetEnvPrefix(toolName)
-	viper.SetEnvKeyReplacer(strings.NewReplacer("-", "_", ".", "_"))
-	viper.AutomaticEnv()
+	v.SetEnvPrefix(toolName)
+	v.SetEnvKeyReplacer(strings.NewReplacer("-", "_", ".", "_"))
+	v.AutomaticEnv()
 
 	// Bind persistent flags to reflect the config flag
-	cobra.CheckErr(viper.BindPFlags(rootCmd.PersistentFlags()))
+	cobra.CheckErr(v.BindPFlags(rootCmd.PersistentFlags()))
+	cobra.CheckErr(readConfig(v))
+	cobra.CheckErr(bindPFlags(v, rootCmd))
+}
 
-	if cfgFile := viper.GetString("config"); cfgFile != "" {
-		viper.SetConfigFile(cfgFile)
-		cobra.CheckErr(viper.ReadInConfig())
-	} else {
-		viper.SetConfigName("config")
-
-		// Add config paths according to https://specifications.freedesktop.org/basedir-spec/0.8/
-		configHome := os.Getenv("XDG_CONFIG_HOME")
-		if configHome == "" {
-			home, err := os.UserHomeDir()
-			cobra.CheckErr(err)
-			configHome = filepath.Join(home, ".config")
-		}
-		viper.AddConfigPath(filepath.Join(configHome, toolName))
-
-		configDirs := os.Getenv("XDG_CONFIG_DIRS")
-		if configDirs == "" {
-			configDirs = "/etc/xdg"
-		}
-		for _, v := range strings.Split(configDirs, ":") {
-			viper.AddConfigPath(filepath.Join(v, toolName))
-		}
-
-		viper.ReadInConfig()
+func readConfig(v *viper.Viper) error {
+	if cfgFile := v.GetString("config"); cfgFile != "" {
+		v.SetConfigFile(cfgFile)
+		return v.ReadInConfig()
 	}
 
-	cobra.CheckErr(bindPFlags(viper.GetViper(), rootCmd))
+	v.SetConfigName("config")
+
+	// Add config paths according to https://specifications.freedesktop.org/basedir-spec/0.8/
+	configHome := os.Getenv("XDG_CONFIG_HOME")
+	if configHome == "" {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return err
+		}
+		configHome = filepath.Join(home, ".config")
+	}
+	v.AddConfigPath(filepath.Join(configHome, toolName))
+
+	configDirs := os.Getenv("XDG_CONFIG_DIRS")
+	if configDirs == "" {
+		configDirs = "/etc/xdg"
+	}
+	for dir := range strings.SplitSeq(configDirs, ":") {
+		v.AddConfigPath(filepath.Join(dir, toolName))
+	}
+
+	if err := v.ReadInConfig(); err != nil {
+		if _, ok := errors.AsType[viper.ConfigFileNotFoundError](err); ok {
+			return nil
+		}
+		return fmt.Errorf("read config %q: %w", v.ConfigFileUsed(), err)
+	}
+	return nil
 }
 
 func bindPFlags(v *viper.Viper, cmd *cobra.Command) error {
-	if err := v.BindPFlags(cmd.Flags()); err != nil {
+	flags := cmd.Flags()
+	if err := v.BindPFlags(flags); err != nil {
 		return err
 	}
 	for _, c := range cmd.Commands() {
-		name := strings.Split(c.Use, " ")[0]
+		name := c.Name()
 		// Set the default value to prevent Viper.Sub from returning nil
 		v.SetDefault(name, make(map[string]any))
 		subv := v.Sub(name)
@@ -140,26 +154,18 @@ func bindPFlags(v *viper.Viper, cmd *cobra.Command) error {
 
 	// Workaround for MarkFlagRequired
 	// cf. https://github.com/spf13/viper/issues/397#issuecomment-544272457
-	cmd.Flags().VisitAll(func(f *pflag.Flag) {
-		if v.IsSet(f.Name) {
-			isSet := false
-			cmd.Flags().Visit(func(flag *pflag.Flag) {
-				if flag.Name == f.Name {
-					isSet = true
-					return
-				}
-			})
-			if isSet {
-				return
-			}
+	var setErr error
+	flags.VisitAll(func(f *pflag.Flag) {
+		if setErr != nil || f.Changed || !v.IsSet(f.Name) {
+			return
+		}
 
-			if value := v.GetString(f.Name); value != "" {
-				cmd.Flags().Set(f.Name, value)
-			} else if value := v.GetStringSlice(f.Name); len(value) > 0 {
-				cmd.Flags().Set(f.Name, strings.Join(value, ","))
-			}
+		if value := v.GetString(f.Name); value != "" {
+			setErr = flags.Set(f.Name, value)
+		} else if value := v.GetStringSlice(f.Name); len(value) > 0 {
+			setErr = flags.Set(f.Name, strings.Join(value, ","))
 		}
 	})
 
-	return nil
+	return setErr
 }

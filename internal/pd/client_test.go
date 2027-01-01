@@ -50,7 +50,7 @@ func TestClient_GetScheduleV3WithContext(t *testing.T) {
 			},
 		},
 		Users: []pagerduty.User{
-			{APIObject: pagerduty.APIObject{ID: "PUSER01", Type: "user"}, Name: "John Smith", Email: "john@example.com"},
+			{ID: "PUSER01", Type: "user", Name: "John Smith", Email: "john@example.com"},
 		},
 	}
 

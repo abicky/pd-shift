@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/PagerDuty/go-pagerduty"
+
 	"github.com/abicky/pd-shift/internal/pd"
 )
 
@@ -128,9 +129,9 @@ func writeScheduleWarnings(errOut io.Writer, schedule pd.RenderedSchedule) {
 
 func scheduleError(err error) error {
 	if pdErr, ok := errors.AsType[pagerduty.APIError](err); ok && pdErr.StatusCode == http.StatusUnauthorized {
-		return errors.New("failed to get PagerDuty schedule: unauthorized")
+		return errors.New("get PagerDuty schedule: unauthorized")
 	}
-	return fmt.Errorf("failed to get PagerDuty schedule: %w", err)
+	return fmt.Errorf("get PagerDuty schedule: %w", err)
 }
 
 // LoadUserColors fetches the PagerDuty colors that the schedules did not provide.

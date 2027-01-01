@@ -11,9 +11,10 @@ import (
 	"time"
 
 	"github.com/PagerDuty/go-pagerduty"
+	"go.uber.org/mock/gomock"
+
 	"github.com/abicky/pd-shift/internal/pd"
 	"github.com/abicky/pd-shift/testing/mock"
-	"go.uber.org/mock/gomock"
 )
 
 func TestGetRenderedSchedule_LayerBased(t *testing.T) {
@@ -129,7 +130,7 @@ func TestGetRenderedSchedule_ShiftBased(t *testing.T) {
 			schedule: &pd.ScheduleV3{
 				Name: "Shift Rotation",
 				Users: []pagerduty.User{
-					{APIObject: pagerduty.APIObject{ID: "PUSER01"}, Name: "John Smith"},
+					{ID: "PUSER01", Name: "John Smith"},
 				},
 				FinalSchedule: &pd.FinalScheduleV3{
 					ComputedShiftAssignments: []pd.ComputedShiftAssignment{
