@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/PagerDuty/go-pagerduty"
+
 	"github.com/abicky/pd-shift/internal/pd"
 )
 

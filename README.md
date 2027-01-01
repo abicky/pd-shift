@@ -229,6 +229,12 @@ Each shift appears under the date it starts. For example, in the image above, th
 
 Each colored line shows the person on call and counts as 1 shift unless it shows a share. When several people share a shift, the cell has one line per person, with their share of the shift and the hours they covered. For example, the 05:00–17:00 shift on Saturday, January 9 appears as three lines: `John Smith 0.33 05:00–09:00`, `Takeshi Arabiki 0.50 09:00–15:00`, and `John Smith 0.17 15:00–17:00`. Hover over a colored line to see the person's full name and the exact start and end times.
 
+## Development
+
+Run `make lint` to check all Go packages in the repository. This requires Docker, which downloads the pinned golangci-lint image on the first run.
+
+Run `make fmt` to fix formatting and imports.
+
 ## Author
 
 Takeshi Arabiki ([@abicky](https://github.com/abicky))

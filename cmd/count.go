@@ -7,10 +7,11 @@ import (
 	"slices"
 	"time"
 
-	"github.com/abicky/pd-shift/internal/pd"
-	"github.com/abicky/pd-shift/internal/report"
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
+
+	"github.com/abicky/pd-shift/internal/pd"
+	"github.com/abicky/pd-shift/internal/report"
 )
 
 const (

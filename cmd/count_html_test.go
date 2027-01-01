@@ -17,9 +17,10 @@ import (
 
 	"github.com/PagerDuty/go-pagerduty"
 	"github.com/PuerkitoBio/goquery"
+	"go.uber.org/mock/gomock"
+
 	"github.com/abicky/pd-shift/internal/pd"
 	"github.com/abicky/pd-shift/testing/mock"
-	"go.uber.org/mock/gomock"
 )
 
 func Test_runCount_html(t *testing.T) {
@@ -242,9 +243,9 @@ func newTwoScheduleClient(t *testing.T, since, until string) pd.Client {
 	backup := &pd.ScheduleV3{
 		Name: "Rotation <B>",
 		Users: []pagerduty.User{
-			{APIObject: pagerduty.APIObject{ID: "PUSER1"}, Name: "A & B"},
-			{APIObject: pagerduty.APIObject{ID: "PUSER2"}, Name: "B", Color: "dark-slate-blue"},
-			{APIObject: pagerduty.APIObject{ID: "PUSER3"}, Name: "C"},
+			{ID: "PUSER1", Name: "A & B"},
+			{ID: "PUSER2", Name: "B", Color: "dark-slate-blue"},
+			{ID: "PUSER3", Name: "C"},
 		},
 		FinalSchedule: &pd.FinalScheduleV3{ComputedShiftAssignments: []pd.ComputedShiftAssignment{
 			assignment("2026-11-01T05:00:00Z", "2026-11-01T13:00:00Z", "PUSER1"),

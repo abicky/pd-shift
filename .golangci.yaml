@@ -1,0 +1,54 @@
+version: "2"
+
+linters:
+  default: standard
+  enable:
+    - bodyclose
+    - errorlint
+    - gosec
+    - misspell
+    - modernize
+    - nolintlint
+    - revive
+    - unparam
+  settings:
+    errcheck:
+      exclude-functions:
+        - (io.ReadCloser).Close
+        - fmt.Fprintf
+        - fmt.Fprintln
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+    revive:
+      rules:
+        # cf. https://github.com/uber-go/guide/blob/master/style.md#error-wrapping
+        - name: string-format
+          arguments:
+            - - fmt.Errorf[0]
+              - '!/^(failed|error|unable|could not|cannot)\b.*%w/'
+              - when wrapping an error, describe the operation without phrases like "failed to"
+  exclusions:
+    rules:
+      - path: _test\.go$
+        linters:
+          - errcheck
+          - gosec
+
+formatters:
+  enable:
+    - gci
+    - gofmt
+    - goimports
+  settings:
+    gci:
+      sections:
+        - standard
+        - default
+        - localmodule
+    goimports:
+      local-prefixes:
+        - github.com/abicky/pd-shift
+
+issues:
+  max-same-issues: 0

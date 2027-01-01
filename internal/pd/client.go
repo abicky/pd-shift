@@ -113,13 +113,13 @@ func (c *client) GetScheduleV3WithContext(ctx context.Context, id string, o GetS
 
 	resp, err := c.Do(req, true)
 	if err != nil {
-		return nil, fmt.Errorf("error calling the API endpoint: %w", err)
+		return nil, fmt.Errorf("call the API endpoint: %w", err)
 	}
 	defer resp.Body.Close()
 
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return nil, fmt.Errorf("failed to read response body: %w", err)
+		return nil, fmt.Errorf("read response body: %w", err)
 	}
 
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
@@ -134,7 +134,7 @@ func (c *client) GetScheduleV3WithContext(ctx context.Context, id string, o GetS
 		Schedule ScheduleV3 `json:"schedule"`
 	}
 	if err := json.Unmarshal(body, &payload); err != nil {
-		return nil, fmt.Errorf("failed to decode JSON response: %w", err)
+		return nil, fmt.Errorf("decode JSON response: %w", err)
 	}
 	return &payload.Schedule, nil
 }
